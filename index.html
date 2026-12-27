@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FlowCut Studio — GPU Video & Photo Editor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #080b12;
+      --surface: rgba(16, 21, 34, 0.88);
+      --elevated: rgba(26, 33, 52, 0.92);
+      --border: rgba(148, 163, 184, 0.16);
+      --ink: #f1f5f9;
+      --ink-muted: #94a3b8;
+      --accent: #22d3ee;
+      --accent2: #6366f1;
+      --danger: #f43f5e;
+      --warn: #facc15;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100dvh;
+      background: radial-gradient(circle at top, #131b2e 0%, #080b12 58%);
+      color: var(--ink);
+      font-family: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* Midnight Glass panels */
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-color: var(--border);
+    }
+
+    /* Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 5px; border-radius: 999px;
+      background: rgba(148, 163, 184, 0.24); outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 16px; height: 16px; border-radius: 50%;
+      background: linear-gradient(135deg, #22d3ee, #6366f1);
+      border: 2px solid #ffffff; box-shadow: 0 2px 8px rgba(0,0,0,0.55); cursor: pointer;
+    }
+
+    /* Bottom Dock */
+    .dock {
+      display: flex; align-items: center; gap: 4px;
+      overflow-x: auto; padding: 6px 8px;
+      background: rgba(10, 14, 24, 0.96);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .dock-btn {
+      flex: 0 0 auto; min-width: 56px; height: 50px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      border-radius: 12px; border: 1px solid transparent;
+      background: transparent; color: var(--ink-muted);
+      font-size: 10px; font-weight: 600; cursor: pointer; transition: 0.16s ease;
+    }
+    .dock-btn:active { transform: scale(0.94); }
+    .dock-btn.active {
+      background: rgba(34, 211, 238, 0.14);
+      border-color: rgba(34, 211, 238, 0.45);
+      color: #67e8f9;
+    }
+    .dock-btn.ratio-hl { color: #a5b4fc; }
+
+    /* Chips & Inputs */
+    .chip {
+      padding: 6px 11px; border-radius: 10px; font-size: 11px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--elevated); color: var(--ink);
+      cursor: pointer; white-space: nowrap; transition: 0.15s;
+    }
+    .chip:active { transform: scale(0.95); }
+    .chip.active {
+      background: rgba(34, 211, 238, 0.18);
+      border-color: var(--accent); color: #a5f3fc;
+    }
+    .chip.primary {
+      background: linear-gradient(135deg, #6366f1, #22d3ee);
+      border-color: transparent; color: #fff; font-weight: 700;
+    }
+    .chip.danger {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: rgba(244, 63, 94, 0.45); color: #fda4af;
+    }
+    .field {
+      background: #0b101b; border: 1px solid var(--border); border-radius: 10px;
+      padding: 7px 10px; color: #fff; font-size: 12px; outline: none;
+    }
+    .field:focus { border-color: var(--accent); }
+    .strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+    .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .slider-box {
+      background: rgba(11, 16, 27, 0.65); border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px;
+    }
+    .slider-lbl {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 10px; color: var(--ink-muted); font-weight: 600;
+    }
+    .slider-lbl strong { color: #e2e8f0; }
+
+    /* Draggable Canvas Overlays */
+    .overlay-item {
+      position: absolute; transform: translate(-50%, -50%);
+      padding: 4px 10px; border-radius: 10px; font-weight: 800;
+      cursor: grab; touch-action: none; white-space: nowrap;
+      border: 1.5px solid transparent; z-index: 15;
+    }
+    .overlay-item.selected { border-color: #22d3ee; box-shadow: 0 0 0 2px rgba(34,211,238,0.28); }
+
+    /* Checkerboard for Photo Transparent BG */
+    .checker {
+      background-image:
+        linear-gradient(45deg, #242b3a 25%, transparent 25%),
+        linear-gradient(-45deg, #242b3a 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #242b3a 75%),
+        linear-gradient(-45deg, transparent 75%, #242b3a 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      background-color: #161b26;
+    }
+
+    /* Slide-up Tool Sheet */
+    #sheet {
+      position: fixed; left: 0; right: 0; bottom: 62px; z-index: 35;
+      max-height: 44vh; transform: translateY(120%); opacity: 0; pointer-events: none;
+      transition: transform 0.22s ease, opacity 0.2s ease;
+      display: flex; flex-direction: column;
+      border-top: 1px solid var(--border);
+      border-radius: 20px 20px 0 0;
+      box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.55);
+    }
+    #sheet.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+    .eyedropper { cursor: crosshair !important; }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh] w-full overflow-hidden">
+
+  <!-- Hidden File Inputs -->
+  <input id="inVideoFile" type="file" accept="video/*,image/*" multiple class="hidden" />
+  <input id="inAudioFile" type="file" accept="audio/*" class="hidden" />
+  <input id="inPhotoFile" type="file" accept="image/*" multiple class="hidden" />
+
+  <!-- Top Header -->
+  <header class="glass shrink-0 h-13 px-3 py-2 border-b flex items-center justify-between gap-2 z-30">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-600 flex items-center justify-center shadow-lg shrink-0">
+        <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      </div>
+      <div class="hidden sm:block leading-tight">
+        <div class="text-sm font-extrabold tracking-tight text-white">FlowCut <span class="text-cyan-400">Studio</span></div>
+        <div class="text-[10px] text-slate-400">WebGL 60 FPS • InShot + Chroma</div>
+      </div>
+    </div>
+
+    <!-- Mode Switcher -->
+    <div class="flex items-center bg-slate-950/70 p-1 rounded-xl border border-slate-800">
+      <button id="btnModeVideo" class="px-3 py-1 rounded-lg text-xs font-bold bg-gradient-to-r from-indigo-500 to-cyan-500 text-white shadow">Video</button>
+      <button id="btnModePhoto" class="px-3 py-1 rounded-lg text-xs font-bold text-slate-400 hover:text-white">Photo</button>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="hdrRatioBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-mono font-bold text-cyan-300">9:16</button>
+      <button id="hdrExportBtn" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-cyan-500 text-xs font-bold text-white shadow">Export</button>
+    </div>
+  </header>
+
+  <!-- =================================================================
+       VIDEO STUDIO VIEW
+       ================================================================= -->
+  <div id="videoView" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+    <!-- Preview Stage -->
+    <main id="vStage" class="flex-1 min-h-0 relative flex items-center justify-center p-2 overflow-hidden">
+      <div id="vCanvasWrap" class="hidden relative rounded-2xl overflow-hidden shadow-2xl border border-slate-700/70 bg-black">
+        <canvas id="glCanvas" class="block w-full h-full"></canvas>
+        <div id="vOverlayLayer" class="absolute inset-0 overflow-hidden pointer-events-none"></div>
+        <div id="vEyeBadge" class="hidden absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/75 text-[10px] text-cyan-300 border border-cyan-500/40 pointer-events-none">Tap video to pick Chroma color</div>
+        <div id="vFpsBadge" class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/60 text-[9px] font-mono text-emerald-300 border border-white/10 pointer-events-none">GPU • 60 FPS</div>
+      </div>
+
+      <!-- Empty Start Screen -->
+      <div id="vEmpty" class="glass w-full max-w-md rounded-3xl border p-5 text-center shadow-2xl space-y-4">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-cyan-500/20 to-indigo-500/20 border border-cyan-400/30 flex items-center justify-center">
+          <svg class="w-7 h-7 text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="3"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold text-white">FlowCut Studio</h1>
+          <p class="text-xs text-slate-400 mt-1">WebGL 60 FPS Video Editor, Real-Time Chroma Key, InShot Tools & Photo Studio Collage.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="startImportBtn" class="py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 text-xs font-bold text-white shadow-lg">Import Video / Photo</button>
+          <button id="startDemoBtn" class="py-2.5 px-4 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-cyan-300">Try Smooth Demo</button>
+          <button id="startGreenBtn" class="py-2.5 px-4 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-xs font-bold text-emerald-300">Green Screen Demo</button>
+          <button id="startPhotoBtn" class="py-2.5 px-4 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-indigo-300">Open Photo Studio</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Transport Bar -->
+    <section class="glass shrink-0 border-t px-3 py-1.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5">
+        <button id="vPlayBtn" class="w-9 h-9 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-500 text-white flex items-center justify-center shadow-md active:scale-95">
+          <svg id="vIconPlay" class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <svg id="vIconPause" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+        </button>
+        <div class="font-mono text-xs tabular bg-slate-950/80 px-2.5 py-1 rounded-lg border border-slate-800">
+          <span id="vTimeNow" class="text-white font-bold">00:00.0</span>
+          <span class="text-slate-500 mx-1">/</span>
+          <span id="vTimeTotal" class="text-slate-400">00:00.0</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="vUndoBtn" class="chip" title="Undo">↶</button>
+        <button id="vKeyAddBtn" class="chip" title="Add Keyframe" style="color:#facc15;">◆ Key</button>
+      </div>
+    </section>
+
+    <!-- Multi-Clip Timeline -->
+    <section class="glass shrink-0 border-t border-b px-2.5 py-1.5">
+      <div id="tlTrackWrap" class="relative h-12 rounded-xl bg-slate-950/90 border border-slate-800 overflow-hidden cursor-pointer flex items-center gap-0.5 px-1">
+        <div id="tlClips" class="flex items-center gap-0.5 w-full h-9"></div>
+        <div id="tlKeyMarkers" class="pointer-events-none absolute inset-x-0 top-0 h-2"></div>
+        <div id="tlPlayhead" class="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-yellow-400 shadow-[0_0_8px_#facc15]" style="left:0%;">
+          <div class="w-2.5 h-2.5 -ml-[4px] bg-yellow-400 rotate-45"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- InShot-Style Scrollable Bottom Dock (Video) -->
+    <nav id="vDock" class="dock no-scrollbar">
+      <button class="dock-btn ratio-hl" data-vtool="ratio"><span>▭</span><span>Canvas</span></button>
+      <button class="dock-btn" data-vtool="audio"><span>🎵</span><span>Music</span></button>
+      <button class="dock-btn" data-vtool="sticker"><span>😀</span><span>Sticker</span></button>
+      <button class="dock-btn" data-vtool="text"><span>🔤</span><span>Text</span></button>
+      <button class="dock-btn" data-vtool="filter"><span>🎨</span><span>Filter</span></button>
+      <button class="dock-btn" data-vtool="fx"><span>⚡</span><span>Effect</span></button>
+      <button class="dock-btn" data-vtool="precut"><span>✂️</span><span>Pre-cut</span></button>
+      <button class="dock-btn" data-vtool="split"><span>⫠</span><span>Split</span></button>
+      <button class="dock-btn" data-vtool="freeze"><span>❄️</span><span>Freeze</span></button>
+      <button class="dock-btn" data-vtool="speed"><span>⏱️</span><span>Speed</span></button>
+      <button class="dock-btn" data-vtool="bg"><span>🖼️</span><span>BG</span></button>
+      <button class="dock-btn" data-vtool="chroma"><span>🧪</span><span>Chroma</span></button>
+      <button class="dock-btn" data-vtool="crop"><span>⌗</span><span>Crop</span></button>
+      <button class="dock-btn" data-vtool="rotate"><span>↻</span><span>Rotate</span></button>
+      <button class="dock-btn" data-vtool="flip"><span>⇄</span><span>Flip</span></button>
+      <button class="dock-btn" data-vtool="media"><span>📁</span><span>Media</span></button>
+      <button class="dock-btn" data-vtool="key"><span>◆</span><span>Key</span></button>
+      <button class="dock-btn ratio-hl" data-vtool="export"><span>⬇️</span><span>Export</span></button>
+    </nav>
+  </div>
+
+  <!-- =================================================================
+       PHOTO STUDIO VIEW
+       ================================================================= -->
+  <div id="photoView" class="hidden flex-1 min-h-0 flex-col overflow-hidden">
+    <main class="flex-1 min-h-0 relative flex items-center justify-center p-3 overflow-hidden">
+      <div id="pCanvasWrap" class="hidden relative rounded-2xl overflow-hidden shadow-2xl border border-slate-700 checker max-w-full max-h-full">
+        <canvas id="pCanvas" class="block max-w-full max-h-[58vh] touch-none"></canvas>
+      </div>
+      <div id="pEmpty" class="glass w-full max-w-md rounded-3xl border p-5 text-center shadow-2xl space-y-4">
+        <h2 class="text-lg font-extrabold text-white">Photo Studio</h2>
+        <p class="text-xs text-slate-400">2/3/4-Photo Collage, Neon Doodle Brush, Chroma BG Remover, Crop, Filters & PNG/JPG/WEBP Export.</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="pStartImport" class="py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 text-xs font-bold text-white">Import Photo(s)</button>
+          <button id="pStartDemo" class="py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-cyan-300">Demo Photo</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Tool Dock (Photo) -->
+    <nav id="pDock" class="dock no-scrollbar">
+      <button class="dock-btn ratio-hl" data-ptool="ratio"><span>▭</span><span>Ratio</span></button>
+      <button class="dock-btn" data-ptool="collage"><span>⊞</span><span>Collage</span></button>
+      <button class="dock-btn" data-ptool="adjust"><span>◐</span><span>Adjust</span></button>
+      <button class="dock-btn" data-ptool="chroma"><span>🧪</span><span>BG Cut</span></button>
+      <button class="dock-btn" data-ptool="draw"><span>✎</span><span>Doodle</span></button>
+      <button class="dock-btn" data-ptool="text"><span>🔤</span><span>Text</span></button>
+      <button class="dock-btn" data-ptool="frame"><span>▢</span><span>Frame</span></button>
+      <button class="dock-btn ratio-hl" data-ptool="export"><span>⬇️</span><span>Export</span></button>
+    </nav>
+  </div>
+
+  <!-- SLIDE-UP TOOL SHEET -->
+  <div id="sheet" class="glass">
+    <div class="shrink-0 flex items-center justify-between px-4 py-2.5 border-b border-slate-800/80">
+      <h3 id="sheetTitle" class="text-xs font-extrabold uppercase tracking-wider text-cyan-300">Tool</h3>
+      <button id="sheetClose" class="w-7 h-7 rounded-full bg-slate-800 text-slate-300 text-xs font-bold">✕</button>
+    </div>
+    <div id="sheetBody" class="flex-1 overflow-y-auto px-4 py-3 space-y-3 text-xs"></div>
+  </div>
+
+  <!-- EXPORT MODAL -->
+  <div id="exportModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+    <div class="glass w-full max-w-md rounded-t-3xl sm:rounded-3xl border p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="expTitle" class="text-base font-extrabold text-white">Export</h3>
+        <button id="expClose" class="w-8 h-8 rounded-full bg-slate-800 text-slate-300">✕</button>
+      </div>
+
+      <!-- Video Export -->
+      <div id="expVideoBody" class="space-y-3">
+        <div class="grid-2">
+          <div class="slider-box">
+            <span class="slider-lbl">Resolution</span>
+            <select id="expVRes" class="field">
+              <option value="480">480p Fast</option>
+              <option value="720" selected>720p HD</option>
+              <option value="1080">1080p Full HD</option>
+            </select>
+          </div>
+          <div class="slider-box">
+            <span class="slider-lbl">FPS</span>
+            <select id="expVFps" class="field">
+              <option value="24">24 FPS</option>
+              <option value="30" selected>30 FPS</option>
+              <option value="60">60 FPS</option>
+            </select>
+          </div>
+        </div>
+        <div id="expVProg" class="hidden space-y-1.5">
+          <div class="flex justify-between text-xs font-mono"><span id="expVPct" class="text-cyan-300 font-bold">0%</span><span class="text-slate-400">Rendering GPU...</span></div>
+          <div class="h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800"><div id="expVBar" class="h-full bg-gradient-to-r from-indigo-500 to-cyan-400" style="width:0%"></div></div>
+        </div>
+        <div id="expVDone" class="hidden space-y-2">
+          <video id="expVPreview" controls playsinline class="w-full max-h-48 rounded-xl bg-black border border-slate-800"></video>
+          <a id="expVDownload" class="block w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 text-center text-xs font-bold text-white">Download Video</a>
+        </div>
+        <button id="expVStart" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 text-sm font-bold text-white">Start Real-Time Export</button>
+      </div>
+
+      <!-- Photo Export -->
+      <div id="expPhotoBody" class="hidden space-y-3">
+        <div class="grid-2">
+          <div class="slider-box">
+            <span class="slider-lbl">Format</span>
+            <select id="expPFmt" class="field">
+              <option value="image/png">PNG (Transparent)</option>
+              <option value="image/jpeg">JPG</option>
+              <option value="image/webp">WEBP</option>
+            </select>
+          </div>
+          <div class="slider-box">
+            <span class="slider-lbl">Quality</span>
+            <input id="expPQual" type="range" min="0.4" max="1" step="0.05" value="0.92" />
+          </div>
+        </div>
+        <button id="expPDownload" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 text-sm font-bold text-white">Download Photo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-900/95 border border-slate-700 text-xs font-semibold text-white shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+
+      // =====================================================================
+      // DATA PRESETS
+      // =====================================================================
+      const RATIO_PRESETS = [
+        { id: '9:16', label: '9:16 Reels', w: 9, h: 16 },
+        { id: '16:9', label: '16:9 YouTube', w: 16, h: 9 },
+        { id: '1:1',  label: '1:1 Square', w: 1, h: 1 },
+        { id: '4:5',  label: '4:5 Post', w: 4, h: 5 },
+        { id: '21:9', label: '21:9 Cinema', w: 21, h: 9 },
+      ];
+
+      const BG_GRADIENTS = [
+        { id: 'midnight', label: 'Midnight', c1: '#0f172a', c2: '#312e81' },
+        { id: 'sunset',   label: 'Sunset',   c1: '#f97316', c2: '#be185d' },
+        { id: 'aurora',   label: 'Aurora',   c1: '#06b6d4', c2: '#10b981' },
+        { id: 'neon',     label: 'Neon',     c1: '#6366f1', c2: '#d946ef' },
+        { id: 'gold',     label: 'Gold',     c1: '#f59e0b', c2: '#78350f' },
+      ];
+
+      const COLOR_PRESETS = {
+        Original:    { bri: 0,    con: 1.0,  sat: 1.0,  temp: 0,    sep: 0,    gry: 0, vig: 0 },
+        Cinema:      { bri: -0.04,con: 1.22, sat: 0.9,  temp: 0.08, sep: 0.08, gry: 0, vig: 0.35 },
+        Vivid:       { bri: 0.06, con: 1.16, sat: 1.48, temp: 0.04, sep: 0,    gry: 0, vig: 0 },
+        Warm:        { bri: 0.04, con: 1.06, sat: 1.18, temp: 0.28, sep: 0.12, gry: 0, vig: 0.12 },
+        Cool:        { bri: 0,    con: 1.12, sat: 0.95, temp: -0.28,sep: 0,    gry: 0, vig: 0.1 },
+        Noir:        { bri: 0.03, con: 1.38, sat: 0,    temp: 0,    sep: 0,    gry: 1, vig: 0.45 },
+        Vintage:     { bri: 0.02, con: 0.92, sat: 0.78, temp: 0.22, sep: 0.38, gry: 0, vig: 0.32 },
+        TealOrange:  { bri: 0,    con: 1.24, sat: 1.22, temp: 0.16, sep: 0.05, gry: 0, vig: 0.22 },
+        Dreamy:      { bri: 0.1,  con: 0.86, sat: 1.08, temp: 0.1,  sep: 0.06, gry: 0, vig: 0.18 },
+        Cyberpunk:   { bri: 0.02, con: 1.32, sat: 1.65, temp: -0.22,sep: 0,    gry: 0, vig: 0.35 },
+        GoldenHour:  { bri: 0.08, con: 1.1,  sat: 1.3,  temp: 0.36, sep: 0.18, gry: 0, vig: 0.16 },
+        MatteFade:   { bri: 0.09, con: 0.82, sat: 0.86, temp: 0.04, sep: 0.1,  gry: 0, vig: 0.25 },
+      };
+
+      const STICKER_CATS = {
+        Social:    ['🔥','💯','❤️','👍','🔔','SUBSCRIBE','FOLLOW','LIKE'],
+        Reactions: ['😂','😍','🤯','😎','👏','🙏','🎉','🥳'],
+        Badges:    ['NEW','LIVE','HOT','VIP','SALE','PRO','100%','HD'],
+        Arrows:    ['➔','⬅','⬆','⬇','↗','↘','↺','↻'],
+        Fun:       ['✨','⭐','🌈','🎵','🎬','📸','💎','🚀'],
+      };
+
+      const TEXT_PRESETS = [
+        { id: 'neon',     label: 'Neon',       color: '#22d3ee', bg: 'rgba(11,14,20,0.85)' },
+        { id: 'subtitle', label: 'Subtitle',   color: '#ffffff', bg: 'rgba(0,0,0,0.82)' },
+        { id: 'bubble',   label: 'Bubble',     color: '#0f172a', bg: '#ffffff' },
+        { id: 'yellow',   label: 'Highlight',  color: '#0f172a', bg: '#facc15' },
+        { id: 'shadow',   label: 'Shadow Box', color: '#ffffff', bg: 'rgba(99,102,241,0.9)' },
+      ];
+
+      // =====================================================================
+      // APP STATE
+      // =====================================================================
+      let appMode = 'video';
+      let activeTool = null;
+      let toastTimer;
+
+      const vState = {
+        clips: [],
+        selectedClipId: null,
+        currentTime: 0,
+        duration: 0,
+        isPlaying: false,
+        rot: 0, flipH: false,
+        chroma: { on: false, color: '#00d946', sim: 0.32, smooth: 0.12, eyedropper: false },
+        color: { preset: 'Original', ...COLOR_PRESETS.Original },
+        fx: 'none',
+        fxIntensity: 0.7,
+        speedRamp: false,
+        reversed: false,
+        overlays: [],
+        selectedOverlayId: null,
+        keyframes: [],
+        ratioCfg: { preset: '9:16', customW: 9, customH: 16, fit: 'fit', zoom: 1, panX: 0, panY: 0, bgType: 'blur', bgColor: '#0f172a', bgGrad: 'midnight' },
+        audio: { origVol: 1, musicVol: 0.6, musicUrl: null, voiceUrl: null },
+      };
+
+      const pState = {
+        img: null,
+        natW: 900, natH: 900,
+        bri: 100, con: 100, sat: 100, preset: 'Original',
+        rot: 0, flipH: false, flipV: false,
+        chromaOn: false, chromaCol: '#00d946', chromaTol: 65, chromaSoft: 26,
+        drawMode: 'off', brushCol: '#22d3ee', brushSize: 16,
+        framePad: 0, frameCol: '#ffffff',
+        collage: { active: false, layout: 2, gap: 10, radius: 14, photos: [] },
+        text: '', textColor: '#ffffff',
+        ratioCfg: { preset: '4:5', customW: 4, customH: 5, fit: 'fit', zoom: 1, panX: 0, panY: 0, bgType: 'blur', bgColor: '#0f172a', bgGrad: 'midnight' },
+      };
+
+      function toast(msg) {
+        const el = $('toast'); el.textContent = msg;
+        el.classList.remove('opacity-0', 'pointer-events-none');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('opacity-0', 'pointer-events-none'), 2200);
+      }
+
+      function fmtTime(s) {
+        s = Math.max(0, Number(s) || 0);
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}.${Math.floor((s % 1) * 10)}`;
+      }
+
+      function hexToRgbNorm(hex) {
+        hex = (hex || '#00d946').replace('#', '');
+        return [(parseInt(hex.slice(0, 2), 16) || 0) / 255, (parseInt(hex.slice(2, 4), 16) || 0) / 255, (parseInt(hex.slice(4, 6), 16) || 0) / 255];
+      }
+
+      function getRatioValue(rc) {
+        if (rc.preset === 'custom') return Math.max(0.2, Math.min(5, (rc.customW || 9) / (rc.customH || 16)));
+        const p = RATIO_PRESETS.find((r) => r.id === rc.preset) || RATIO_PRESETS[0];
+        return p.w / p.h;
+      }
+
+      // =====================================================================
+      // WEBGL GPU SHADER COMPOSITOR (60 FPS + YCbCr Chroma Key + FX)
+      // =====================================================================
+      const glCanvas = $('glCanvas');
+      const gl = glCanvas.getContext('webgl', { preserveDrawingBuffer: true, premultipliedAlpha: false });
+      let glProg = null, glTex = null, glLocs = {};
+
+      const VS_SRC = `
+        attribute vec2 aPos;
+        varying vec2 vUv;
+        void main() {
+          vUv = vec2((aPos.x + 1.0) * 0.5, 1.0 - (aPos.y + 1.0) * 0.5);
+          gl_Position = vec4(aPos, 0.0, 1.0);
+        }`;
+
+      const FS_SRC = `
+        precision mediump float;
+        varying vec2 vUv;
+        uniform sampler2D uTex;
+        uniform float uCanvasAR, uMediaAR, uFitMode, uZoom;
+        uniform vec2 uPan;
+        uniform float uRot, uFlipH;
+        uniform float uBgType;
+        uniform vec3 uBgC1, uBgC2;
+        uniform float uChromaOn, uChromaSim, uChromaSmooth;
+        uniform vec3 uChromaKey;
+        uniform float uBri, uCon, uSat, uTemp, uSep, uGry, uVig, uBars, uRgbSplit, uTime;
+
+        vec2 rgbToCbCr(vec3 c) {
+          float cb = 0.5 - 0.168736 * c.r - 0.331264 * c.g + 0.5 * c.b;
+          float cr = 0.5 + 0.5 * c.r - 0.418688 * c.g - 0.081312 * c.b;
+          return vec2(cb, cr);
+        }
+
+        vec2 mapUv(vec2 uv, float fitMode, float zoom, vec2 pan) {
+          vec2 p = (uv - 0.5) / zoom - pan;
+          if (fitMode < 0.5) {
+            if (uCanvasAR > uMediaAR) p.x *= uCanvasAR / uMediaAR;
+            else p.y *= uMediaAR / uCanvasAR;
+          } else if (fitMode < 1.5) {
+            if (uCanvasAR > uMediaAR) p.y *= uMediaAR / uCanvasAR;
+            else p.x *= uCanvasAR / uMediaAR;
+          }
+          if (abs(uRot - 90.0) < 1.0) p = vec2(p.y, -p.x);
+          else if (abs(uRot - 180.0) < 1.0) p = vec2(-p.x, -p.y);
+          else if (abs(uRot - 270.0) < 1.0) p = vec2(-p.y, p.x);
+          if (uFlipH > 0.5) p.x = -p.x;
+          return p + 0.5;
+        }
+
+        void main() {
+          vec2 mUv = mapUv(vUv, uFitMode, uZoom, uPan);
+          bool inBounds = mUv.x >= 0.0 && mUv.x <= 1.0 && mUv.y >= 0.0 && mUv.y <= 1.0;
+
+          // Background (blur / solid / gradient)
+          vec3 bg = mix(uBgC1, uBgC2, vUv.y);
+          if (uBgType < 0.5) {
+            vec2 bUv = mapUv(vUv, 1.0, 1.08, vec2(0.0));
+            vec3 bSum = texture2D(uTex, clamp(bUv, 0.0, 1.0)).rgb * 0.4;
+            bSum += texture2D(uTex, clamp(bUv + vec2(0.025, 0.0), 0.0, 1.0)).rgb * 0.15;
+            bSum += texture2D(uTex, clamp(bUv - vec2(0.025, 0.0), 0.0, 1.0)).rgb * 0.15;
+            bSum += texture2D(uTex, clamp(bUv + vec2(0.0, 0.025), 0.0, 1.0)).rgb * 0.15;
+            bSum += texture2D(uTex, clamp(bUv - vec2(0.0, 0.025), 0.0, 1.0)).rgb * 0.15;
+            bg = bSum * 0.55;
+          }
+
+          vec3 col = bg;
+          if (inBounds) {
+            float off = uRgbSplit * (0.008 + 0.006 * sin(uTime * 16.0));
+            vec3 fg;
+            fg.r = texture2D(uTex, clamp(mUv + vec2(off, 0.0), 0.0, 1.0)).r;
+            fg.g = texture2D(uTex, mUv).g;
+            fg.b = texture2D(uTex, clamp(mUv - vec2(off, 0.0), 0.0, 1.0)).b;
+
+            float alpha = 1.0;
+            if (uChromaOn > 0.5) {
+              float d = distance(rgbToCbCr(fg), rgbToCbCr(uChromaKey));
+              alpha = smoothstep(uChromaSim, uChromaSim + max(0.01, uChromaSmooth), d);
+              if (uChromaKey.g > uChromaKey.r && fg.g > (fg.r + fg.b) * 0.5) {
+                fg.g = mix(fg.g, (fg.r + fg.b) * 0.5, 0.5 * (1.0 - alpha * 0.5));
+              }
+            }
+            col = mix(bg, fg, alpha);
+          }
+
+          // Color grading
+          col += uBri;
+          col = (col - 0.5) * uCon + 0.5;
+          float luma = dot(col, vec3(0.299, 0.587, 0.114));
+          col = mix(vec3(luma), col, uSat);
+          col.r += uTemp * 0.18;
+          col.b -= uTemp * 0.18;
+          vec3 sepCol = vec3(dot(col, vec3(0.393,0.769,0.189)), dot(col, vec3(0.349,0.686,0.168)), dot(col, vec3(0.272,0.534,0.131)));
+          col = mix(col, sepCol, uSep);
+          col = mix(col, vec3(luma), uGry);
+
+          // Vignette & Cinema bars
+          float distC = distance(vUv, vec2(0.5));
+          col *= 1.0 - smoothstep(0.32, 0.82, distC) * uVig;
+          if (uBars > 0.5 && (vUv.y < 0.11 || vUv.y > 0.89)) col = vec3(0.0);
+
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+        }`;
+
+      function initWebGL() {
+        if (!gl) return;
+        const compile = (type, src) => {
+          const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s;
+        };
+        glProg = gl.createProgram();
+        gl.attachShader(glProg, compile(gl.VERTEX_SHADER, VS_SRC));
+        gl.attachShader(glProg, compile(gl.FRAGMENT_SHADER, FS_SRC));
+        gl.linkProgram(glProg); gl.useProgram(glProg);
+
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+        const pos = gl.getAttribLocation(glProg, 'aPos');
+        gl.enableVertexAttribArray(pos); gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
+
+        glTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, glTex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+        ['uCanvasAR','uMediaAR','uFitMode','uZoom','uPan','uRot','uFlipH','uBgType','uBgC1','uBgC2',
+         'uChromaOn','uChromaSim','uChromaSmooth','uChromaKey','uBri','uCon','uSat','uTemp','uSep',
+         'uGry','uVig','uBars','uRgbSplit','uTime'].forEach((n) => { glLocs[n] = gl.getUniformLocation(glProg, n); });
+      }
+      initWebGL();
+
+      // Offline Synthetic Demo Canvas
+      const demoCanvas = document.createElement('canvas');
+      demoCanvas.width = 720; demoCanvas.height = 1280;
+      const dCtx = demoCanvas.getContext('2d');
+      function renderDemoSource(t, isGreen) {
+        const W = 720, H = 1280;
+        if (isGreen) {
+          dCtx.fillStyle = '#00d946'; dCtx.fillRect(0, 0, W, H);
+          dCtx.save();
+          dCtx.translate(W / 2, H * 0.48 + Math.sin(t * 2.5) * 28);
+          dCtx.rotate(Math.sin(t * 1.4) * 0.08);
+          dCtx.fillStyle = '#0f172a'; dCtx.beginPath(); dCtx.arc(0, 0, 175, 0, Math.PI * 2); dCtx.fill();
+          dCtx.strokeStyle = '#facc15'; dCtx.lineWidth = 10; dCtx.stroke();
+          dCtx.fillStyle = '#fff'; dCtx.textAlign = 'center';
+          dCtx.font = '800 50px Inter, sans-serif'; dCtx.fillText('CHROMA', 0, -14);
+          dCtx.fillStyle = '#22d3ee'; dCtx.font = '700 38px Inter, sans-serif'; dCtx.fillText('60 FPS GPU', 0, 38);
+          dCtx.restore();
+        } else {
+          const g = dCtx.createLinearGradient(0, 0, W, H);
+          g.addColorStop(0, `hsl(${(210 + t * 28) % 360}, 78%, 24%)`);
+          g.addColorStop(1, `hsl(${(280 + t * 20) % 360}, 72%, 14%)`);
+          dCtx.fillStyle = g; dCtx.fillRect(0, 0, W, H);
+          for (let i = 0; i < 6; i++) {
+            const x = W / 2 + Math.cos(t * (0.7 + i * 0.2) + i) * 220;
+            const y = H * 0.45 + Math.sin(t * (0.9 + i * 0.15) + i * 1.3) * 280;
+            dCtx.fillStyle = `hsla(${(i * 60 + t * 40) % 360}, 92%, 62%, 0.46)`;
+            dCtx.beginPath(); dCtx.arc(x, y, 54 + i * 14, 0, Math.PI * 2); dCtx.fill();
+          }
+          dCtx.fillStyle = '#fff'; dCtx.textAlign = 'center';
+          dCtx.font = '800 56px Inter, sans-serif'; dCtx.fillText('FLOWCUT', W / 2, H * 0.45);
+          dCtx.fillStyle = '#22d3ee'; dCtx.font = '700 32px ui-monospace, monospace';
+          dCtx.fillText(fmtTime(t), W / 2, H * 0.52);
+        }
+        return demoCanvas;
+      }
+
+      // =====================================================================
+      // TIMELINE & PLAYBACK
+      // =====================================================================
+      function recalcDuration() {
+        vState.duration = vState.clips.reduce((s, c) => s + Math.max(0.2, (c.trimOut - c.trimIn) / (c.speed || 1)), 0);
+        $('vTimeTotal').textContent = fmtTime(vState.duration);
+      }
+
+      function getActiveClipInfo(t) {
+        let acc = 0;
+        for (let i = 0; i < vState.clips.length; i++) {
+          const c = vState.clips[i];
+          const dur = Math.max(0.2, (c.trimOut - c.trimIn) / (c.speed || 1));
+          if (t < acc + dur || i === vState.clips.length - 1) return { clip: c, index: i, localT: Math.max(0, t - acc), dur };
+          acc += dur;
+        }
+        return null;
+      }
+
+      function fitVCanvas() {
+        if (!vState.clips.length) return;
+        const st = $('vStage');
+        const ar = getRatioValue(vState.ratioCfg);
+        let w = st.clientWidth - 16, h = w / ar;
+        if (h > st.clientHeight - 16) { h = st.clientHeight - 16; w = h * ar; }
+        $('vCanvasWrap').style.width = `${Math.max(140, Math.floor(w))}px`;
+        $('vCanvasWrap').style.height = `${Math.max(140, Math.floor(h))}px`;
+        glCanvas.width = Math.max(320, Math.round(w * Math.min(window.devicePixelRatio || 1, 1.5)));
+        glCanvas.height = Math.max(320, Math.round(h * Math.min(window.devicePixelRatio || 1, 1.5)));
+        if (gl) gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+        $('hdrRatioBtn').textContent = vState.ratioCfg.preset === 'custom' ? `${vState.ratioCfg.customW}:${vState.ratioCfg.customH}` : vState.ratioCfg.preset;
+      }
+
+      function renderTimeline() {
+        const cont = $('tlClips'); cont.innerHTML = '';
+        const tot = Math.max(0.1, vState.duration);
+        vState.clips.forEach((c) => {
+          const dur = Math.max(0.2, (c.trimOut - c.trimIn) / (c.speed || 1));
+          const btn = document.createElement('button');
+          const sel = c.id === vState.selectedClipId;
+          btn.style.width = `${(dur / tot) * 100}%`;
+          btn.className = `h-full rounded-lg border px-1.5 text-[10px] font-bold truncate text-left ${sel ? 'bg-indigo-600/45 border-cyan-400 text-white' : 'bg-slate-800 border-slate-700 text-slate-300'}`;
+          btn.textContent = `${c.name} ${dur.toFixed(1)}s`;
+          btn.onclick = (e) => { e.stopPropagation(); vState.selectedClipId = c.id; renderTimeline(); };
+          cont.appendChild(btn);
+        });
+        const km = $('tlKeyMarkers'); km.innerHTML = '';
+        vState.keyframes.forEach((k) => {
+          const d = document.createElement('div');
+          d.className = 'absolute top-0 w-2 h-2 bg-yellow-400 rotate-45 -ml-1';
+          d.style.left = `${(k.t / tot) * 100}%`;
+          km.appendChild(d);
+        });
+      }
+
+      function renderOverlays() {
+        const layer = $('vOverlayLayer'); layer.innerHTML = '';
+        vState.overlays.forEach((ov) => {
+          const el = document.createElement('div');
+          el.className = `overlay-item pointer-events-auto ${ov.id === vState.selectedOverlayId ? 'selected' : ''}`;
+          el.style.left = `${ov.x * 100}%`; el.style.top = `${ov.y * 100}%`;
+          el.style.fontSize = `${ov.size}px`; el.style.color = ov.color; el.style.background = ov.bg;
+          el.textContent = ov.text;
+          el.onpointerdown = (e) => {
+            e.stopPropagation();
+            vState.selectedOverlayId = ov.id;
+            renderOverlays();
+            const r = layer.getBoundingClientRect();
+            const move = (ev) => {
+              ov.x = Math.max(0.05, Math.min(0.95, (ev.clientX - r.left) / r.width));
+              ov.y = Math.max(0.05, Math.min(0.95, (ev.clientY - r.top) / r.height));
+              el.style.left = `${ov.x * 100}%`; el.style.top = `${ov.y * 100}%`;
+            };
+            const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+            window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+          };
+          layer.appendChild(el);
+        });
+      }
+
+      function startDemo(isGreen = false) {
+        vState.clips = [{ id: 'c' + Date.now(), type: 'demo', isGreen, name: isGreen ? 'Green Demo' : 'Smooth Demo', duration: 10, trimIn: 0, trimOut: 10, speed: 1 }];
+        vState.selectedClipId = vState.clips[0].id;
+        vState.chroma.on = isGreen;
+        vState.isPlaying = true;
+        $('vEmpty').classList.add('hidden');
+        $('vCanvasWrap').classList.remove('hidden');
+        $('vIconPlay').classList.add('hidden'); $('vIconPause').classList.remove('hidden');
+        recalcDuration(); fitVCanvas(); renderTimeline();
+        toast(isGreen ? 'Green Screen Demo ready! Tap Chroma' : '60 FPS GPU Demo playing!');
+      }
+
+      $('startDemoBtn').onclick = () => startDemo(false);
+      $('startGreenBtn').onclick = () => startDemo(true);
+      $('startImportBtn').onclick = () => $('inVideoFile').click();
+      $('startPhotoBtn').onclick = () => switchMode('photo');
+
+      $('inVideoFile').onchange = (e) => {
+        Array.from(e.target.files || []).forEach((f) => {
+          const url = URL.createObjectURL(f);
+          if (f.type.startsWith('image/')) {
+            const img = new Image();
+            img.onload = () => {
+              vState.clips.push({ id: 'i' + Date.now(), type: 'image', el: img, name: f.name, duration: 4, trimIn: 0, trimOut: 4, speed: 1 });
+              vState.selectedClipId = vState.clips[vState.clips.length - 1].id;
+              $('vEmpty').classList.add('hidden'); $('vCanvasWrap').classList.remove('hidden');
+              recalcDuration(); fitVCanvas(); renderTimeline();
+            };
+            img.src = url;
+          } else {
+            const v = document.createElement('video');
+            v.src = url; v.playsInline = true; v.muted = true; v.loop = true; v.load();
+            v.onloadedmetadata = () => {
+              const d = Math.max(0.5, v.duration || 6);
+              vState.clips.push({ id: 'v' + Date.now(), type: 'video', el: v, name: f.name, duration: d, trimIn: 0, trimOut: d, speed: 1 });
+              vState.selectedClipId = vState.clips[vState.clips.length - 1].id;
+              $('vEmpty').classList.add('hidden'); $('vCanvasWrap').classList.remove('hidden');
+              recalcDuration(); fitVCanvas(); renderTimeline(); toast('Video loaded!');
+            };
+          }
+        });
+        e.target.value = '';
+      };
+
+      // Animation Loop (60 FPS WebGL)
+      let lastTs = performance.now();
+      function frame(now) {
+        const dt = (now - lastTs) / 1000; lastTs = now;
+        if (appMode === 'video' && vState.clips.length && gl) {
+          if (vState.isPlaying) {
+            const dir = vState.reversed ? -1 : 1;
+            const ramp = vState.speedRamp ? (0.7 + 0.8 * Math.abs(Math.sin(vState.currentTime))) : 1;
+            vState.currentTime += dt * dir * ramp;
+            if (vState.currentTime >= vState.duration) vState.currentTime = 0;
+            if (vState.currentTime < 0) vState.currentTime = vState.duration;
+          }
+          const info = getActiveClipInfo(vState.currentTime);
+          if (info) {
+            const c = info.clip;
+            let src = null, mAR = 9 / 16;
+            if (c.type === 'demo') { src = renderDemoSource(c.trimIn + info.localT * c.speed, c.isGreen); mAR = 720 / 1280; }
+            else if (c.type === 'image') { src = c.el; mAR = (c.el.width || 1) / (c.el.height || 1); }
+            else if (c.type === 'video') {
+              if (vState.isPlaying && c.el.paused) c.el.play().catch(() => {});
+              if (!vState.isPlaying && !c.el.paused) c.el.pause();
+              src = c.el; mAR = (c.el.videoWidth || 9) / (c.el.videoHeight || 16);
+            }
+            if (src) {
+              gl.bindTexture(gl.TEXTURE_2D, glTex);
+              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+
+              const rc = vState.ratioCfg;
+              const grad = BG_GRADIENTS.find((g) => g.id === rc.bgGrad) || BG_GRADIENTS[0];
+              const c1 = hexToRgbNorm(rc.bgType === 'solid' ? rc.bgColor : grad.c1);
+              const c2 = hexToRgbNorm(grad.c2);
+              const ck = hexToRgbNorm(vState.chroma.color);
+              const k = vState.fxIntensity;
+              const pulse = vState.fx === 'pulse' ? (1 + Math.sin(vState.currentTime * 6) * 0.06 * k) : 1;
+              const shakeX = vState.fx === 'shake' ? Math.sin(vState.currentTime * 42) * 0.02 * k : (vState.fx === 'glitch' && Math.sin(vState.currentTime * 28) > 0.75 ? 0.03 * k : 0);
+
+              gl.uniform1f(glLocs.uCanvasAR, getRatioValue(rc));
+              gl.uniform1f(glLocs.uMediaAR, mAR);
+              gl.uniform1f(glLocs.uFitMode, rc.fit === 'fit' ? 0 : rc.fit === 'fill' ? 1 : 2);
+              gl.uniform1f(glLocs.uZoom, rc.zoom * pulse);
+              gl.uniform2f(glLocs.uPan, rc.panX + shakeX, rc.panY);
+              gl.uniform1f(glLocs.uRot, vState.rot);
+              gl.uniform1f(glLocs.uFlipH, vState.flipH ? 1 : 0);
+              gl.uniform1f(glLocs.uBgType, rc.bgType === 'blur' ? 0 : rc.bgType === 'solid' ? 1 : 2);
+              gl.uniform3f(glLocs.uBgC1, c1[0], c1[1], c1[2]);
+              gl.uniform3f(glLocs.uBgC2, c2[0], c2[1], c2[2]);
+              gl.uniform1f(glLocs.uChromaOn, vState.chroma.on ? 1 : 0);
+              gl.uniform1f(glLocs.uChromaSim, vState.chroma.sim);
+              gl.uniform1f(glLocs.uChromaSmooth, vState.chroma.smooth);
+              gl.uniform3f(glLocs.uChromaKey, ck[0], ck[1], ck[2]);
+              gl.uniform1f(glLocs.uBri, vState.color.bri + (vState.fx === 'flash' && Math.sin(vState.currentTime * 14) > 0.78 ? 0.28 * k : 0));
+              gl.uniform1f(glLocs.uCon, vState.color.con);
+              gl.uniform1f(glLocs.uSat, vState.color.sat);
+              gl.uniform1f(glLocs.uTemp, vState.color.temp);
+              gl.uniform1f(glLocs.uSep, vState.fx === 'vhs' ? Math.max(0.32 * k, vState.color.sep) : vState.color.sep);
+              gl.uniform1f(glLocs.uGry, vState.color.gry);
+              gl.uniform1f(glLocs.uVig, vState.fx === 'vignette' ? Math.max(0.65 * k, vState.color.vig) : vState.color.vig);
+              gl.uniform1f(glLocs.uBars, vState.fx === 'bars' ? 1 : 0);
+              gl.uniform1f(glLocs.uRgbSplit, (vState.fx === 'rgb' || vState.fx === 'glitch') ? k : 0);
+              gl.uniform1f(glLocs.uTime, vState.currentTime);
+              gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            }
+          }
+          $('vTimeNow').textContent = fmtTime(vState.currentTime);
+          $('tlPlayhead').style.left = `${vState.duration > 0 ? (vState.currentTime / vState.duration) * 100 : 0}%`;
+        }
+        requestAnimationFrame(frame);
+      }
+
+      // Video Eyedropper tap
+      glCanvas.addEventListener('pointerdown', (e) => {
+        if (!vState.chroma.eyedropper || !gl) return;
+        const r = glCanvas.getBoundingClientRect();
+        const x = Math.floor(((e.clientX - r.left) / r.width) * glCanvas.width);
+        const y = Math.floor((1 - (e.clientY - r.top) / r.height) * glCanvas.height);
+        const px = new Uint8Array(4);
+        gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        const hex = '#' + [px[0], px[1], px[2]].map((v) => v.toString(16).padStart(2, '0')).join('');
+        vState.chroma.color = hex; vState.chroma.on = true; vState.chroma.eyedropper = false;
+        glCanvas.classList.remove('eyedropper'); $('vEyeBadge').classList.add('hidden');
+        toast(`Picked Chroma Color: ${hex}`);
+      });
+
+      $('vPlayBtn').onclick = () => {
+        vState.isPlaying = !vState.isPlaying;
+        $('vIconPlay').classList.toggle('hidden', vState.isPlaying);
+        $('vIconPause').classList.toggle('hidden', !vState.isPlaying);
+      };
+      $('tlTrackWrap').onclick = (e) => {
+        if (!vState.clips.length) return;
+        const r = $('tlTrackWrap').getBoundingClientRect();
+        vState.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * vState.duration;
+      };
+      $('vKeyAddBtn').onclick = () => { vState.keyframes.push({ t: vState.currentTime }); renderTimeline(); toast(`◆ Keyframe @ ${fmtTime(vState.currentTime)}`); };
+
+      // Mode switcher
+      function switchMode(mode) {
+        appMode = mode; closeSheet();
+        const isV = mode === 'video';
+        $('videoView').classList.toggle('hidden', !isV);
+        $('videoView').classList.toggle('flex', isV);
+        $('photoView').classList.toggle('hidden', isV);
+        $('photoView').classList.toggle('flex', !isV);
+        $('btnModeVideo').className = isV ? 'px-3 py-1 rounded-lg text-xs font-bold bg-gradient-to-r from-indigo-500 to-cyan-500 text-white shadow' : 'px-3 py-1 rounded-lg text-xs font-bold text-slate-400';
+        $('btnModePhoto').className = !isV ? 'px-3 py-1 rounded-lg text-xs font-bold bg-gradient-to-r from-indigo-500 to-cyan-500 text-white shadow' : 'px-3 py-1 rounded-lg text-xs font-bold text-slate-400';
+        if (isV) fitVCanvas(); else if (pState.img) renderPhoto();
+      }
+      $('btnModeVideo').onclick = () => switchMode('video');
+      $('btnModePhoto').onclick = () => switchMode('photo');
+
+      // =====================================================================
+      // SHEET TOOL BUILDERS
+      // =====================================================================
+      function closeSheet() {
+        activeTool = null;
+        $('sheet').classList.remove('open');
+        document.querySelectorAll('.dock-btn').forEach((b) => b.classList.remove('active'));
+      }
+      $('sheetClose').onclick = closeSheet;
+      $('hdrRatioBtn').onclick = () => openSheet('ratio');
+
+      function splitClip() {
+        const info = getActiveClipInfo(vState.currentTime);
+        if (!info || info.localT < 0.25 || info.dur - info.localT < 0.25) return toast('Move playhead inside clip');
+        const pt = info.clip.trimIn + info.localT * info.clip.speed;
+        const right = { ...info.clip, id: 'sp' + Date.now(), trimIn: pt };
+        info.clip.trimOut = pt;
+        vState.clips.splice(info.index + 1, 0, right);
+        recalcDuration(); renderTimeline(); toast('Clip split ✂');
+      }
+
+      function freezeFrame() {
+        if (!vState.clips.length) return toast('Load a clip first');
+        const img = new Image();
+        img.onload = () => {
+          vState.clips.push({ id: 'fz' + Date.now(), type: 'image', el: img, name: 'Freeze 2s', duration: 2, trimIn: 0, trimOut: 2, speed: 1 });
+          recalcDuration(); renderTimeline(); toast('❄️ 2s Freeze Frame added');
+        };
+        img.src = glCanvas.toDataURL('image/png');
+      }
+
+      function openSheet(tool) {
+        if (tool === 'split') return splitClip();
+        if (tool === 'freeze') return freezeFrame();
+        if (tool === 'rotate') { if (appMode === 'video') vState.rot = (vState.rot + 90) % 360; else { pState.rot = (pState.rot + 90) % 360; renderPhoto(); } return toast('Rotated 90°'); }
+        if (tool === 'flip') { if (appMode === 'video') vState.flipH = !vState.flipH; else { pState.flipH = !pState.flipH; renderPhoto(); } return toast('Flipped'); }
+        if (tool === 'export') return openExport();
+        if (tool === 'bg' || tool === 'crop') tool = 'ratio';
+        if (tool === 'media') { $('inVideoFile').click(); return; }
+        if (tool === 'key') { vState.keyframes.push({ t: vState.currentTime }); renderTimeline(); return toast('◆ Keyframe added'); }
+
+        if (activeTool === tool && $('sheet').classList.contains('open')) return closeSheet();
+        activeTool = tool;
+        document.querySelectorAll('.dock-btn').forEach((b) => b.classList.toggle('active', (appMode === 'video' ? b.dataset.vtool : b.dataset.ptool) === tool));
+        const body = $('sheetBody');
+
+        if (tool === 'ratio') {
+          const rc = appMode === 'video' ? vState.ratioCfg : pState.ratioCfg;
+          $('sheetTitle').textContent = 'Canvas / Aspect Ratio';
+          body.innerHTML = `
+            <div class="strip no-scrollbar">${RATIO_PRESETS.map((r) => `<button class="chip ${rc.preset === r.id ? 'active' : ''}" data-rp="${r.id}">${r.label}</button>`).join('')}</div>
+            <div class="row">
+              <button class="chip ${rc.fit === 'fit' ? 'active' : ''}" data-ft="fit">Fit</button>
+              <button class="chip ${rc.fit === 'fill' ? 'active' : ''}" data-ft="fill">Fill</button>
+              <button class="chip ${rc.fit === 'stretch' ? 'active' : ''}" data-ft="stretch">Stretch</button>
+              <span style="margin-left:auto;color:#94a3b8;font-size:10px;">BG:</span>
+              <button class="chip ${rc.bgType === 'blur' ? 'active' : ''}" data-bt="blur">Blur</button>
+              <button class="chip ${rc.bgType === 'solid' ? 'active' : ''}" data-bt="solid">Solid</button>
+              <button class="chip ${rc.bgType === 'gradient' ? 'active' : ''}" data-bt="gradient">Grad</button>
+            </div>
+            <div class="grid-2">
+              <div class="slider-box"><div class="slider-lbl"><span>Zoom</span><strong>${Math.round(rc.zoom * 100)}%</strong></div><input id="rcZoom" type="range" min="0.5" max="2.5" step="0.05" value="${rc.zoom}"/></div>
+              <div class="slider-box"><div class="slider-lbl"><span>BG Color</span><input id="rcCol" type="color" value="${rc.bgColor}" style="width:28px;height:20px;border:0;background:none;"/></div><div class="strip no-scrollbar">${BG_GRADIENTS.map((g) => `<button class="chip" data-gr="${g.id}" style="background:linear-gradient(135deg,${g.c1},${g.c2});color:#fff;padding:3px 7px;font-size:9px;">${g.label}</button>`).join('')}</div></div>
+            </div>`;
+          body.querySelectorAll('[data-rp]').forEach((b) => b.onclick = () => { rc.preset = b.dataset.rp; if (appMode === 'video') fitVCanvas(); else renderPhoto(); openSheet('ratio'); });
+          body.querySelectorAll('[data-ft]').forEach((b) => b.onclick = () => { rc.fit = b.dataset.ft; if (appMode === 'photo') renderPhoto(); openSheet('ratio'); });
+          body.querySelectorAll('[data-bt]').forEach((b) => b.onclick = () => { rc.bgType = b.dataset.bt; if (appMode === 'photo') renderPhoto(); openSheet('ratio'); });
+          body.querySelectorAll('[data-gr]').forEach((b) => b.onclick = () => { rc.bgGrad = b.dataset.gr; rc.bgType = 'gradient'; if (appMode === 'photo') renderPhoto(); });
+          $('rcZoom').oninput = (e) => { rc.zoom = parseFloat(e.target.value); if (appMode === 'photo') renderPhoto(); };
+          $('rcCol').oninput = (e) => { rc.bgColor = e.target.value; rc.bgType = 'solid'; if (appMode === 'photo') renderPhoto(); };
+        } else if (appMode === 'video') {
+          if (tool === 'sticker') {
+            $('sheetTitle').textContent = 'Stickers';
+            body.innerHTML = Object.keys(STICKER_CATS).map((k) => `<div><div style="font-size:10px;color:#94a3b8;font-weight:700;margin-bottom:4px;">${k}</div><div class="strip no-scrollbar">${STICKER_CATS[k].map((s) => `<button class="chip" data-stk="${s}">${s}</button>`).join('')}</div></div>`).join('');
+            body.querySelectorAll('[data-stk]').forEach((b) => b.onclick = () => {
+              const id = 's' + Date.now();
+              vState.overlays.push({ id, text: b.dataset.stk, x: 0.5, y: 0.45, size: 32, color: '#fff', bg: b.dataset.stk.length > 2 ? 'rgba(225,29,72,0.9)' : 'transparent' });
+              vState.selectedOverlayId = id; renderOverlays(); toast('Sticker added — drag to move');
+            });
+          } else if (tool === 'text') {
+            $('sheetTitle').textContent = 'Text & Animated Presets';
+            body.innerHTML = `<div class="row"><input id="tIn" class="field" style="flex:1;" placeholder="Hindi / Hinglish / Emoji..."/><button id="tAdd" class="chip primary">+ Add</button></div><div class="strip no-scrollbar">${TEXT_PRESETS.map((p) => `<button class="chip" data-tp="${p.id}" style="color:${p.color};background:${p.bg};">${p.label}</button>`).join('')}</div>`;
+            const addTxt = (p = TEXT_PRESETS[1]) => {
+              const id = 't' + Date.now();
+              vState.overlays.push({ id, text: $('tIn').value.trim() || 'Namaste India ✨', x: 0.5, y: 0.25, size: 22, color: p.color, bg: p.bg });
+              vState.selectedOverlayId = id; renderOverlays(); toast(`${p.label} text added`);
+            };
+            $('tAdd').onclick = () => addTxt();
+            body.querySelectorAll('[data-tp]').forEach((b) => b.onclick = () => addTxt(TEXT_PRESETS.find((x) => x.id === b.dataset.tp)));
+          } else if (tool === 'filter') {
+            $('sheetTitle').textContent = '12 Color Grading Filters';
+            body.innerHTML = `<div class="strip no-scrollbar">${Object.keys(COLOR_PRESETS).map((k) => `<button class="chip ${vState.color.preset === k ? 'active' : ''}" data-cp="${k}">${k}</button>`).join('')}</div>`;
+            body.querySelectorAll('[data-cp]').forEach((b) => b.onclick = () => { vState.color = { preset: b.dataset.cp, ...COLOR_PRESETS[b.dataset.cp] }; openSheet('filter'); });
+          } else if (tool === 'fx') {
+            $('sheetTitle').textContent = 'Real-Time FX';
+            body.innerHTML = `<div class="row">${['none','glitch','rgb','shake','pulse','flash','vhs','bars','vignette'].map((f) => `<button class="chip ${vState.fx === f ? 'active' : ''}" data-fx="${f}">${f.toUpperCase()}</button>`).join('')}</div><div class="slider-box"><div class="slider-lbl"><span>Intensity</span><strong>${Math.round(vState.fxIntensity * 100)}%</strong></div><input id="fxI" type="range" min="0.1" max="1" step="0.05" value="${vState.fxIntensity}"/></div>`;
+            body.querySelectorAll('[data-fx]').forEach((b) => b.onclick = () => { vState.fx = b.dataset.fx; openSheet('fx'); });
+            $('fxI').oninput = (e) => { vState.fxIntensity = parseFloat(e.target.value); };
+          } else if (tool === 'chroma') {
+            $('sheetTitle').textContent = 'WebGL YCbCr Chroma Key';
+            body.innerHTML = `<div class="row"><button id="ckTog" class="chip ${vState.chroma.on ? 'active' : ''}">${vState.chroma.on ? 'Chroma ON' : 'Enable Chroma'}</button><button id="ckEye" class="chip">Pipette Tap</button><input id="ckCol" type="color" value="${vState.chroma.color}" style="width:36px;height:30px;border:0;background:none;"/></div><div class="grid-2"><div class="slider-box"><div class="slider-lbl"><span>Similarity</span><strong>${Math.round(vState.chroma.sim * 100)}%</strong></div><input id="ckSim" type="range" min="0.08" max="0.65" step="0.01" value="${vState.chroma.sim}"/></div><div class="slider-box"><div class="slider-lbl"><span>Smoothness</span><strong>${Math.round(vState.chroma.smooth * 100)}%</strong></div><input id="ckSm" type="range" min="0.01" max="0.35" step="0.01" value="${vState.chroma.smooth}"/></div></div>`;
+            $('ckTog').onclick = () => { vState.chroma.on = !vState.chroma.on; openSheet('chroma'); };
+            $('ckEye').onclick = () => { vState.chroma.eyedropper = true; glCanvas.classList.add('eyedropper'); $('vEyeBadge').classList.remove('hidden'); closeSheet(); toast('Tap video to pick color'); };
+            $('ckCol').oninput = (e) => { vState.chroma.color = e.target.value; vState.chroma.on = true; };
+            $('ckSim').oninput = (e) => { vState.chroma.sim = parseFloat(e.target.value); };
+            $('ckSm').oninput = (e) => { vState.chroma.smooth = parseFloat(e.target.value); };
+          } else if (tool === 'precut') {
+            $('sheetTitle').textContent = 'Pre-cut / Trim / Cut Middle';
+            const c = vState.clips.find((x) => x.id === vState.selectedClipId) || vState.clips[0];
+            body.innerHTML = `<div class="row"><button id="pcSp" class="chip">✂ Split</button><button id="pcMid" class="chip active">⧗ Cut Middle</button><button id="pcDel" class="chip danger">Delete</button></div><div class="grid-2"><div class="slider-box"><span class="slider-lbl">Trim In</span><input id="pcIn" type="range" min="0" max="${c ? c.duration : 10}" step="0.1" value="${c ? c.trimIn : 0}"/></div><div class="slider-box"><span class="slider-lbl">Trim Out</span><input id="pcOut" type="range" min="0.5" max="${c ? c.duration : 10}" step="0.1" value="${c ? c.trimOut : 10}"/></div></div>`;
+            $('pcSp').onclick = splitClip;
+            $('pcMid').onclick = () => { if (!c || (c.trimOut - c.trimIn) < 2) return toast('Clip too short'); const mid = (c.trimIn + c.trimOut) / 2; const right = { ...c, id: 'm' + Date.now(), trimIn: mid + 0.6 }; c.trimOut = mid - 0.6; vState.clips.splice(vState.clips.indexOf(c) + 1, 0, right); recalcDuration(); renderTimeline(); toast('Middle cut!'); };
+            $('pcDel').onclick = () => { if (vState.clips.length <= 1) return toast('Keep 1 clip'); vState.clips = vState.clips.filter((x) => x.id !== vState.selectedClipId); vState.selectedClipId = vState.clips[0].id; recalcDuration(); renderTimeline(); };
+            $('pcIn').oninput = (e) => { if (c) { c.trimIn = Math.min(parseFloat(e.target.value), c.trimOut - 0.5); recalcDuration(); renderTimeline(); } };
+            $('pcOut').oninput = (e) => { if (c) { c.trimOut = Math.max(parseFloat(e.target.value), c.trimIn + 0.5); recalcDuration(); renderTimeline(); } };
+          } else if (tool === 'speed') {
+            $('sheetTitle').textContent = 'Speed, Ramp & Reverse';
+            const c = vState.clips.find((x) => x.id === vState.selectedClipId) || vState.clips[0];
+            body.innerHTML = `<div class="row">${[0.25,0.5,1,1.5,2,4].map((s) => `<button class="chip ${c && c.speed === s ? 'active' : ''}" data-sp="${s}">${s}x</button>`).join('')}</div><div class="row"><button id="spRamp" class="chip ${vState.speedRamp ? 'active' : ''}">∿ Speed Ramp</button><button id="spRev" class="chip ${vState.reversed ? 'active' : ''}">⟲ Reverse</button></div>`;
+            body.querySelectorAll('[data-sp]').forEach((b) => b.onclick = () => { if (c) { c.speed = parseFloat(b.dataset.sp); recalcDuration(); renderTimeline(); openSheet('speed'); } });
+            $('spRamp').onclick = () => { vState.speedRamp = !vState.speedRamp; openSheet('speed'); };
+            $('spRev').onclick = () => { vState.reversed = !vState.reversed; openSheet('speed'); };
+          } else if (tool === 'audio') {
+            $('sheetTitle').textContent = 'Music & Voiceover Mic';
+            body.innerHTML = `<div class="row"><button id="auAdd" class="chip primary">+ Add Music</button><button id="auRec" class="chip danger">● Voiceover Mic</button></div><div class="grid-2"><div class="slider-box"><span class="slider-lbl">Video Audio</span><input id="auV" type="range" min="0" max="1" step="0.05" value="${vState.audio.origVol}"/></div><div class="slider-box"><span class="slider-lbl">Music Volume</span><input id="auM" type="range" min="0" max="1" step="0.05" value="${vState.audio.musicVol}"/></div></div>`;
+            $('auAdd').onclick = () => $('inAudioFile').click();
+            $('auRec').onclick = async () => {
+              try {
+                const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const rec = new MediaRecorder(st); rec.start(); toast('Recording 3s voiceover...');
+                setTimeout(() => { rec.stop(); st.getTracks().forEach((t) => t.stop()); toast('Voiceover saved!'); }, 3000);
+              } catch (e) { toast('Mic permission denied'); }
+            };
+            $('auV').oninput = (e) => { vState.audio.origVol = parseFloat(e.target.value); };
+            $('auM').oninput = (e) => { vState.audio.musicVol = parseFloat(e.target.value); };
+          }
+        } else {
+          // Photo Studio Tools
+          if (tool === 'collage') {
+            $('sheetTitle').textContent = 'Photo Collage (2 / 3 / 4)';
+            body.innerHTML = `<div class="row"><button class="chip ${pState.collage.layout === 2 ? 'active' : ''}" data-cl="2">2-Split</button><button class="chip ${pState.collage.layout === 3 ? 'active' : ''}" data-cl="3">3-Grid</button><button class="chip ${pState.collage.layout === 4 ? 'active' : ''}" data-cl="4">4-Grid</button><button id="clOff" class="chip danger">Off</button></div><div class="grid-2"><div class="slider-box"><span class="slider-lbl">Spacing</span><input id="clGap" type="range" min="0" max="36" value="${pState.collage.gap}"/></div><div class="slider-box"><span class="slider-lbl">Corner Radius</span><input id="clRad" type="range" min="0" max="48" value="${pState.collage.radius}"/></div></div>`;
+            body.querySelectorAll('[data-cl]').forEach((b) => b.onclick = () => { pState.collage.active = true; pState.collage.layout = parseInt(b.dataset.cl, 10); renderPhoto(); toast(`${b.dataset.cl}-Photo Collage ON`); });
+            $('clOff').onclick = () => { pState.collage.active = false; renderPhoto(); };
+            $('clGap').oninput = (e) => { pState.collage.gap = parseInt(e.target.value, 10); renderPhoto(); };
+            $('clRad').oninput = (e) => { pState.collage.radius = parseInt(e.target.value, 10); renderPhoto(); };
+          } else if (tool === 'adjust') {
+            $('sheetTitle').textContent = 'Photo Adjust & Filters';
+            body.innerHTML = `<div class="grid-2"><div class="slider-box"><span class="slider-lbl">Brightness</span><input id="paB" type="range" min="50" max="170" value="${pState.bri}"/></div><div class="slider-box"><span class="slider-lbl">Contrast</span><input id="paC" type="range" min="50" max="180" value="${pState.con}"/></div><div class="slider-box"><span class="slider-lbl">Saturation</span><input id="paS" type="range" min="0" max="220" value="${pState.sat}"/></div></div>`;
+            $('paB').oninput = (e) => { pState.bri = parseInt(e.target.value, 10); renderPhoto(); };
+            $('paC').oninput = (e) => { pState.con = parseInt(e.target.value, 10); renderPhoto(); };
+            $('paS').oninput = (e) => { pState.sat = parseInt(e.target.value, 10); renderPhoto(); };
+          } else if (tool === 'chroma') {
+            $('sheetTitle').textContent = 'Photo Chroma BG Remover';
+            body.innerHTML = `<div class="row"><button id="pCkT" class="chip ${pState.chromaOn ? 'active' : ''}">${pState.chromaOn ? 'Cutout ON' : 'Enable Cutout'}</button><input id="pCkC" type="color" value="${pState.chromaCol}" style="width:36px;height:30px;border:0;background:none;"/></div><div class="slider-box"><span class="slider-lbl">Tolerance</span><input id="pCkTol" type="range" min="15" max="120" value="${pState.chromaTol}"/></div>`;
+            $('pCkT').onclick = () => { pState.chromaOn = !pState.chromaOn; renderPhoto(); openSheet('chroma'); };
+            $('pCkC').oninput = (e) => { pState.chromaCol = e.target.value; pState.chromaOn = true; renderPhoto(); };
+            $('pCkTol').oninput = (e) => { pState.chromaTol = parseInt(e.target.value, 10); renderPhoto(); };
+          } else if (tool === 'draw') {
+            $('sheetTitle').textContent = 'Neon Doodle Brush';
+            body.innerHTML = `<div class="row"><button class="chip ${pState.drawMode==='off'?'active':''}" data-dm="off">Off</button><button class="chip ${pState.drawMode==='draw'?'active':''}" data-dm="draw">Marker</button><button class="chip ${pState.drawMode==='neon'?'active':''}" data-dm="neon">Neon Glow</button><button id="pClrD" class="chip danger">Clear</button></div><div class="row"><input id="pBCol" type="color" value="${pState.brushCol}" style="width:34px;height:30px;border:0;background:none;"/><div class="slider-box" style="flex:1;"><span class="slider-lbl">Size</span><input id="pBSz" type="range" min="4" max="44" value="${pState.brushSize}"/></div></div>`;
+            body.querySelectorAll('[data-dm]').forEach((b) => b.onclick = () => { pState.drawMode = b.dataset.dm; openSheet('draw'); });
+            $('pBCol').oninput = (e) => { pState.brushCol = e.target.value; };
+            $('pBSz').oninput = (e) => { pState.brushSize = parseInt(e.target.value, 10); };
+            $('pClrD').onclick = () => { pdCtx.clearRect(0, 0, pDraw.width, pDraw.height); renderPhoto(); };
+          } else if (tool === 'text') {
+            $('sheetTitle').textContent = 'Photo Caption';
+            body.innerHTML = `<div class="row"><input id="pTxt" class="field" style="flex:1;" value="${pState.text}" placeholder="Caption..."/><input id="pTxtC" type="color" value="${pState.textColor}" style="width:34px;height:30px;border:0;background:none;"/></div>`;
+            $('pTxt').oninput = (e) => { pState.text = e.target.value; renderPhoto(); };
+            $('pTxtC').oninput = (e) => { pState.textColor = e.target.value; renderPhoto(); };
+          } else if (tool === 'frame') {
+            $('sheetTitle').textContent = 'Photo Border Frame';
+            body.innerHTML = `<div class="row"><input id="pFrC" type="color" value="${pState.frameCol}" style="width:34px;height:30px;border:0;background:none;"/><div class="slider-box" style="flex:1;"><span class="slider-lbl">Padding</span><input id="pFrP" type="range" min="0" max="60" value="${pState.framePad}"/></div></div>`;
+            $('pFrC').oninput = (e) => { pState.frameCol = e.target.value; renderPhoto(); };
+            $('pFrP').oninput = (e) => { pState.framePad = parseInt(e.target.value, 10); renderPhoto(); };
+          }
+        }
+        $('sheet').classList.add('open');
+      }
+
+      document.querySelectorAll('#vDock .dock-btn').forEach((b) => b.onclick = () => openSheet(b.dataset.vtool));
+      document.querySelectorAll('#pDock .dock-btn').forEach((b) => b.onclick = () => openSheet(b.dataset.ptool));
+
+      // =====================================================================
+      // PHOTO STUDIO ENGINE
+      // =====================================================================
+      const pCanvas = $('pCanvas');
+      const pCtx = pCanvas.getContext('2d');
+      const pDraw = document.createElement('canvas');
+      pDraw.width = 900; pDraw.height = 900;
+      const pdCtx = pDraw.getContext('2d');
+
+      function loadDemoPhoto() {
+        const c = document.createElement('canvas'); c.width = 900; c.height = 900;
+        const g = c.getContext('2d');
+        g.fillStyle = '#00d946'; g.fillRect(0, 0, 900, 900);
+        g.fillStyle = '#0f172a'; g.beginPath(); g.arc(450, 440, 240, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#f97316'; g.beginPath(); g.arc(450, 440, 170, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '800 58px Inter, sans-serif'; g.fillText('DEMO', 450, 435);
+        g.font = '700 32px Inter, sans-serif'; g.fillStyle = '#fef08a'; g.fillText('FlowCut Photo', 450, 488);
+        pState.img = c; pState.natW = 900; pState.natH = 900; pState.collage.photos = [c];
+        $('pEmpty').classList.add('hidden'); $('pCanvasWrap').classList.remove('hidden');
+        renderPhoto(); toast('Demo Photo ready!');
+      }
+
+      $('pStartDemo').onclick = loadDemoPhoto;
+      $('pStartImport').onclick = () => $('inPhotoFile').click();
+      $('inPhotoFile').onchange = (e) => {
+        const files = Array.from(e.target.files || []); if (!files.length) return;
+        pState.collage.photos = [];
+        files.forEach((f, idx) => {
+          const img = new Image();
+          img.onload = () => {
+            pState.collage.photos.push(img);
+            if (idx === 0) { pState.img = img; pState.natW = img.width; pState.natH = img.height; pDraw.width = img.width; pDraw.height = img.height; }
+            $('pEmpty').classList.add('hidden'); $('pCanvasWrap').classList.remove('hidden');
+            renderPhoto();
+          };
+          img.src = URL.createObjectURL(f);
+        });
+      };
+
+      function renderPhoto() {
+        if (!pState.img) return;
+        const pad = pState.framePad;
+        const W = 900, H = Math.round(900 / getRatioValue(pState.ratioCfg));
+        pCanvas.width = W + pad * 2; pCanvas.height = H + pad * 2;
+        pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+        if (pad > 0) { pCtx.fillStyle = pState.frameCol; pCtx.fillRect(0, 0, pCanvas.width, pCanvas.height); }
+
+        if (pState.collage.active) {
+          const n = pState.collage.layout, gap = pState.collage.gap, rad = pState.collage.radius;
+          const cols = n === 2 ? 2 : 2, rows = n === 2 ? 1 : 2;
+          const cw = (W - gap * (cols + 1)) / cols, ch = (H - gap * (rows + 1)) / rows;
+          for (let i = 0; i < n; i++) {
+            const ph = pState.collage.photos[i % pState.collage.photos.length] || pState.img;
+            const c = i % cols, r = Math.floor(i / cols);
+            const x = pad + gap + c * (cw + gap), y = pad + gap + r * (ch + gap);
+            const w = (n === 3 && i === 2) ? (cw * 2 + gap) : cw;
+            pCtx.save(); pCtx.beginPath(); pCtx.roundRect(x, y, w, ch, rad); pCtx.clip();
+            pCtx.drawImage(ph, x, y, w, ch); pCtx.restore();
+          }
+        } else {
+          pCtx.save();
+          pCtx.translate(pCanvas.width / 2, pCanvas.height / 2);
+          pCtx.rotate((pState.rot * Math.PI) / 180);
+          pCtx.scale((pState.flipH ? -1 : 1) * pState.ratioCfg.zoom, (pState.flipV ? -1 : 1) * pState.ratioCfg.zoom);
+          pCtx.filter = `brightness(${pState.bri}%) contrast(${pState.con}%) saturate(${pState.sat}%)`;
+          pCtx.drawImage(pState.img, -W / 2, -H / 2, W, H);
+          pCtx.restore();
+
+          if (pState.chromaOn) {
+            const id = pCtx.getImageData(pad, pad, W, H);
+            const d = id.data;
+            const [kr, kg, kb] = hexToRgbNorm(pState.chromaCol).map((v) => v * 255);
+            for (let i = 0; i < d.length; i += 4) {
+              const dist = Math.hypot(d[i] - kr, d[i + 1] - kg, d[i + 2] - kb);
+              if (dist < pState.chromaTol) d[i + 3] = 0;
+            }
+            pCtx.putImageData(id, pad, pad);
+          }
+        }
+        pCtx.drawImage(pDraw, pad, pad, W, H);
+        if (pState.text) {
+          pCtx.fillStyle = pState.textColor; pCtx.textAlign = 'center';
+          pCtx.font = '800 52px Inter, Noto Sans Devanagari, sans-serif';
+          pCtx.shadowColor = 'rgba(0,0,0,0.7)'; pCtx.shadowBlur = 10;
+          pCtx.fillText(pState.text, pCanvas.width / 2, pCanvas.height - pad - 50);
+        }
+      }
+
+      // Neon Doodle Brush
+      let pDrawing = false;
+      function paintP(e) {
+        const r = pCanvas.getBoundingClientRect();
+        const x = ((e.clientX - r.left) / r.width) * pDraw.width;
+        const y = ((e.clientY - r.top) / r.height) * pDraw.height;
+        pdCtx.save();
+        if (pState.drawMode === 'neon') { pdCtx.shadowColor = pState.brushCol; pdCtx.shadowBlur = 18; pdCtx.fillStyle = '#fff'; }
+        else { pdCtx.shadowBlur = 0; pdCtx.fillStyle = pState.brushCol; }
+        pdCtx.beginPath(); pdCtx.arc(x, y, pState.brushSize, 0, Math.PI * 2); pdCtx.fill();
+        pdCtx.restore(); renderPhoto();
+      }
+      pCanvas.onpointerdown = (e) => { if (pState.drawMode !== 'off') { pDrawing = true; paintP(e); } };
+      pCanvas.onpointermove = (e) => { if (pDrawing) paintP(e); };
+      pCanvas.onpointerup = () => { pDrawing = false; };
+
+      // =====================================================================
+      // EXPORT ENGINE (MediaRecorder + Canvas)
+      // =====================================================================
+      function openExport() {
+        closeSheet(); vState.isPlaying = false;
+        const isV = appMode === 'video';
+        $('expTitle').textContent = isV ? 'Export Video' : 'Export Photo';
+        $('expVideoBody').classList.toggle('hidden', !isV);
+        $('expPhotoBody').classList.toggle('hidden', isV);
+        $('exportModal').classList.remove('hidden'); $('exportModal').classList.add('flex');
+      }
+      $('hdrExportBtn').onclick = openExport;
+      $('expClose').onclick = () => { $('exportModal').classList.add('hidden'); $('exportModal').classList.remove('flex'); };
+
+      $('expVStart').onclick = () => {
+        if (!vState.clips.length) return toast('Load a video or demo first');
+        const fps = parseInt($('expVFps').value, 10) || 30;
+        const stream = glCanvas.captureStream(fps);
+        const mime = ['video/webm;codecs=vp9', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
+        const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+        const chunks = [];
+        rec.ondataavailable = (ev) => { if (ev.data.size) chunks.push(ev.data); };
+        $('expVProg').classList.remove('hidden'); $('expVDone').classList.add('hidden');
+        vState.currentTime = 0; vState.isPlaying = true;
+        const durMs = Math.max(800, vState.duration * 1000);
+        const start = performance.now();
+        rec.start(100);
+        const iv = setInterval(() => {
+          const pct = Math.min(100, ((performance.now() - start) / durMs) * 100);
+          $('expVPct').textContent = `${Math.round(pct)}%`; $('expVBar').style.width = `${pct}%`;
+          if (pct >= 100) { clearInterval(iv); rec.stop(); vState.isPlaying = false; }
+        }, 120);
+        rec.onstop = () => {
+          const url = URL.createObjectURL(new Blob(chunks, { type: mime || 'video/webm' }));
+          $('expVPreview').src = url; $('expVDownload').href = url;
+          $('expVDownload').download = `flowcut-${Date.now()}.${mime.includes('mp4') ? 'mp4' : 'webm'}`;
+          $('expVProg').classList.add('hidden'); $('expVDone').classList.remove('hidden');
+          toast('Video export ready!');
+        };
+      };
+
+      $('expPDownload').onclick = () => {
+        if (!pState.img) return toast('Load a photo first');
+        const fmt = $('expPFmt').value, q = parseFloat($('expPQual').value);
+        const a = document.createElement('a'); a.href = pCanvas.toDataURL(fmt, q);
+        a.download = `flowcut-photo-${Date.now()}.${fmt.split('/')[1]}`; a.click();
+        toast('Photo downloaded!');
+      };
+
+      window.addEventListener('resize', fitVCanvas);
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
